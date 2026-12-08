@@ -5,6 +5,7 @@ import 'package:mobile_petadopt/screens/adoption/pet_medical_card_screen.dart';
 import 'package:mobile_petadopt/screens/adoption/submit_health_checkin_screen.dart';
 import 'package:mobile_petadopt/services/api_service.dart';
 import 'package:mobile_petadopt/theme/app_theme.dart';
+import 'package:mobile_petadopt/widgets/download_contract_button.dart';
 
 class MyAdoptedPetsScreen extends StatefulWidget {
   final bool isMonthlyReportMode;
@@ -691,6 +692,10 @@ class _MyAdoptedPetsScreenState extends State<MyAdoptedPetsScreen> {
                       ),
                     ],
                   ),
+                  if (appId > 0) ...[
+                    const SizedBox(height: 8),
+                    DownloadContractButton(applicationId: appId),
+                  ],
                   _buildReportPassingLink(appId, petName, petImage, isDark),
                 ],
               ],

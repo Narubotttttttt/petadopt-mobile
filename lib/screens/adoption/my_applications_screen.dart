@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_petadopt/screens/adoption/adopted_pet_hub_screen.dart';
 import 'package:mobile_petadopt/services/api_service.dart';
 import 'package:mobile_petadopt/theme/app_theme.dart';
+import 'package:mobile_petadopt/widgets/download_contract_button.dart';
 import 'package:mobile_petadopt/widgets/skeleton_loader.dart';
 import 'package:mobile_petadopt/widgets/sign_contract_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,7 +43,7 @@ class _MyApplicationsScreenState extends State<MyApplicationsScreen> {
     final status = (app['status'] as String? ?? '').toLowerCase();
     final isAdoptedByOther = app['isAdoptedByOther'] == true;
     final isArchivedDueToAdoption = app['is_archived_due_to_adoption'] == true;
-    return status == 'rejected' || isAdoptedByOther || isArchivedDueToAdoption;
+    return status == 'rejected' || status == 'returned' || isAdoptedByOther || isArchivedDueToAdoption;
   }
 
   int _getSortPriority(Map<String, dynamic> app) {
@@ -427,6 +428,7 @@ class _ApplicationCard extends StatelessWidget {
     final eventLocation = application['eventLocation'] as String?;
     final eventNotes = application['eventNotes'] as String?;
     final rejectionReason = (application['rejection_reason'] ?? application['rejectionReason'])?.toString();
+    final returnReason = (application['return_reason'] ?? application['returnReason'])?.toString();
 
     final isScheduled = scheduledAt != null && scheduledAt.isNotEmpty;
     final isSigned = application['is_signed'] == true ||
@@ -604,6 +606,7 @@ class _ApplicationCard extends StatelessWidget {
               isSigned: isSigned,
               isContractUnlocked: isContractUnlocked,
               rejectionReason: rejectionReason,
+              returnReason: returnReason,
             ),
 
             // Scheduled Pickup Info (if approved and scheduled)
@@ -906,56 +909,74 @@ class _ApplicationCard extends StatelessWidget {
                     !adoptedName.toLowerCase().startsWith('pet no.') &&
                     adoptedName.toLowerCase() != shelterCode.toLowerCase();
 
+                final contractId = (application['id'] as num?)?.toInt() ?? 0;
+
                 if (!hasCustomName) {
-                  return SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _showEditNameDialog(context, application, adoptedName, onRefresh),
-                      icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 15, color: Colors.white),
-                      label: Text(
-                        'Name Your Adopted Pet First',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                  return Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showEditNameDialog(context, application, adoptedName, onRefresh),
+                          icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 15, color: Colors.white),
+                          label: Text(
+                            'Name Your Adopted Pet First',
+                            style: GoogleFonts.poppins(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF199CA4),
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF199CA4),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
+                      if (contractId > 0) ...[
+                        const SizedBox(height: 8),
+                        DownloadContractButton(applicationId: contractId),
+                      ],
+                    ],
                   );
                 }
 
-                return SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdoptedPetHubScreen(application: application),
+                return Column(
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AdoptedPetHubScreen(application: application),
+                            ),
+                          ).then((_) => onRefresh());
+                        },
+                        icon: const Icon(Icons.medical_services_outlined, size: 15, color: AppTheme.primary),
+                        label: Text(
+                          'View Pet Health Card History',
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primary,
+                          ),
                         ),
-                      ).then((_) => onRefresh());
-                    },
-                    icon: const Icon(Icons.medical_services_outlined, size: 15, color: AppTheme.primary),
-                    label: Text(
-                      'View Pet Health Card History',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.primary,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                       ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
+                    if (contractId > 0) ...[
+                      const SizedBox(height: 8),
+                      DownloadContractButton(applicationId: contractId),
+                    ],
+                  ],
                 );
               }),
             ] else if (status == 'rejected' && rejectionReason != null && rejectionReason.isNotEmpty) ...[
@@ -1228,6 +1249,11 @@ class _ApplicationCard extends StatelessWidget {
           dotColor = const Color(0xFFDC2626);
           bgColor = const Color(0xFFFEF2F2);
           break;
+        case 'returned':
+          label = 'Returned';
+          dotColor = const Color(0xFFEA580C);
+          bgColor = const Color(0xFFFFF7ED);
+          break;
         case 'under_review':
           label = 'Reviewing';
           dotColor = const Color(0xFF2563EB);
@@ -1281,6 +1307,7 @@ class _ApplicationCard extends StatelessWidget {
     required bool isSigned,
     required bool isContractUnlocked,
     required String? rejectionReason,
+    String? returnReason,
   }) {
     int currentStep = 0; // 0: Submitted, 1: Review, 2: Interview, 3: Finalize
     String statusMessage = 'Application submitted and queued for shelter evaluation.';
@@ -1288,7 +1315,15 @@ class _ApplicationCard extends StatelessWidget {
     Color statusBg = const Color(0xFFFEF3C7);
     bool isDeclined = false;
 
-    if (isAdoptedByOther || status == 'rejected') {
+    if (status == 'returned') {
+      isDeclined = true;
+      statusColor = const Color(0xFFEA580C);
+      statusBg = const Color(0xFFFFF7ED);
+      currentStep = 3;
+      statusMessage = returnReason != null && returnReason.isNotEmpty
+          ? 'Pet returned to CAWS shelter custody: $returnReason'
+          : 'Pet custody was returned to CAWS shelter after inspection.';
+    } else if (isAdoptedByOther || status == 'rejected') {
       isDeclined = true;
       statusColor = const Color(0xFFDC2626);
       statusBg = const Color(0xFFFEE2E2);
@@ -1356,11 +1391,13 @@ class _ApplicationCard extends StatelessWidget {
                 ),
               ),
               Text(
-                isDeclined
-                    ? 'Declined'
-                    : isContractUnlocked
-                        ? 'Finalized'
-                        : 'Step ${currentStep + 1} of 4',
+                status == 'returned'
+                    ? 'Returned'
+                    : isDeclined
+                        ? 'Declined'
+                        : isContractUnlocked
+                            ? 'Finalized'
+                            : 'Step ${currentStep + 1} of 4',
                 style: GoogleFonts.poppins(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
