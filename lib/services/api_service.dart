@@ -52,12 +52,17 @@ class ApiService {
     required String otp,
   }) => AuthService.verifyEmailOtp(email: email, otp: otp);
 
+  static Future<Map<String, dynamic>> sendResetOtp(String email) =>
+      AuthService.sendResetOtp(email);
+
   static Future<Map<String, dynamic>> resetPassword({
     required String email,
+    required String otp,
     required String newPassword,
     required String confirmPassword,
   }) => AuthService.resetPassword(
     email: email,
+    otp: otp,
     newPassword: newPassword,
     confirmPassword: confirmPassword,
   );

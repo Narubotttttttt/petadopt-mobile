@@ -199,6 +199,7 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
                         _buildPetCard(pet, guardian),
                         const SizedBox(height: 12),
                         _buildStatusSummary(summary),
+                        _buildKaponScheduleCard(summary),
                         const SizedBox(height: 16),
                         _buildMedicalHistory(records),
                         const SizedBox(height: 20),
@@ -553,6 +554,247 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildKaponScheduleCard(Map<String, dynamic>? summary) {
+    if (summary == null) {
+      return const SizedBox.shrink();
+    }
+    final bool isNeutered = summary['is_neutered'] == true;
+    final String kStatus = (summary['kapon_status'] ?? '').toString().toLowerCase().trim();
+
+    if (isNeutered || kStatus == 'completed' || kStatus.isEmpty || kStatus == 'not_applicable') {
+      return const SizedBox.shrink();
+    }
+
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+
+    if (kStatus == 'scheduled') {
+      final String kDate = (summary['kapon_scheduled_date'] ?? 'To be confirmed').toString();
+      final String kVenue = (summary['kapon_venue'] ?? '').toString().trim();
+      final String kInstructions = (summary['kapon_instructions'] ?? '').toString().trim();
+      final Color accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+      final Color borderCol = isDark
+          ? const Color(0xFF0284C7).withValues(alpha: 0.35)
+          : const Color(0xFFBAE6FD);
+      final Color bgTint = isDark
+          ? const Color(0xFF082F49).withValues(alpha: 0.3)
+          : const Color(0xFFF0F9FF);
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.getCardColor(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderCol),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.event_available_rounded, size: 15, color: accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'KAPON SCHEDULE & VENUE',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: bgTint,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'SCHEDULED',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.schedule_rounded, size: 14, color: accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          color: AppTheme.getTextPrimary(context),
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'Date & Time: ',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            ),
+                          ),
+                          TextSpan(
+                            text: kDate,
+                            style: GoogleFonts.poppins(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.location_on_rounded, size: 14, color: accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          color: AppTheme.getTextPrimary(context),
+                        ),
+                        children: [
+                          TextSpan(
+                            text: 'Where to Go: ',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            ),
+                          ),
+                          TextSpan(
+                            text: kVenue.isNotEmpty ? kVenue : 'To be confirmed by shelter',
+                            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (kInstructions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: bgTint,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: borderCol),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pre-Surgery Instructions',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        kInstructions,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.getTextPrimary(context),
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (kStatus == 'awaiting_schedule') {
+      final Color amberCol = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      final Color amberBorder = isDark
+          ? const Color(0xFFD97706).withValues(alpha: 0.35)
+          : const Color(0xFFFDE68A);
+      final Color amberBg = isDark
+          ? const Color(0xFF451A03).withValues(alpha: 0.3)
+          : const Color(0xFFFFFBEB);
+
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.getCardColor(context),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: amberBorder),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: amberBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(Icons.medical_services_outlined, size: 16, color: amberCol),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Awaiting Shelter Kapon Schedule',
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: amberCol,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Your pet is in the post-adoption Kapon queue. Venue, date, and pre-op instructions will appear here once assigned.',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   Widget _buildMetricCol(String title, String value, Color valColor) {

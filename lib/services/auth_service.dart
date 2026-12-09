@@ -178,8 +178,27 @@ class AuthService {
     throw Exception(data['message']?.toString() ?? 'Invalid or expired verification code.');
   }
 
+  static Future<Map<String, dynamic>> sendResetOtp(String email) async {
+    final response = await http
+        .post(
+          Uri.parse('${ApiConfig.baseUrl}/auth/send-reset-otp'),
+          headers: ApiClient.defaultHeaders,
+          body: jsonEncode({'email': email.trim()}),
+        )
+        .timeout(ApiConfig.defaultTimeout);
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode == 200 && data['success'] == true) {
+      return data;
+    }
+
+    throw Exception(ApiClient.extractErrorMessage(data, fallback: data['message']?.toString() ?? 'Failed to send password reset code.'));
+  }
+
   static Future<Map<String, dynamic>> resetPassword({
     required String email,
+    required String otp,
     required String newPassword,
     required String confirmPassword,
   }) async {
@@ -188,7 +207,8 @@ class AuthService {
           Uri.parse('${ApiConfig.baseUrl}/auth/reset-password'),
           headers: ApiClient.defaultHeaders,
           body: jsonEncode({
-            'email': email,
+            'email': email.trim(),
+            'otp': otp.trim(),
             'password': newPassword,
             'password_confirmation': confirmPassword,
           }),

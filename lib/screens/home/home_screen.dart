@@ -1600,14 +1600,16 @@ class _HomeTabState extends State<_HomeTab> {
 
                               final kaponStatus = (item['kapon_status'] ?? '').toString().toLowerCase();
                               final kaponSchedDate = item['kapon_scheduled_date'] ?? item['kapon_scheduled_raw'];
+                              final kaponVenue = (item['kapon_venue'] ?? '').toString().trim();
 
                               if (kaponStatus == 'scheduled' && kaponSchedDate != null) {
+                                final venuePart = kaponVenue.isNotEmpty ? ' at $kaponVenue' : '';
                                 return _buildMinimalNotificationCard(
                                   icon: Icons.event_available_rounded,
                                   iconColor: const Color(0xFF0284C7),
                                   iconBg: const Color(0xFFF0F9FF),
                                   title: '$petName - Kapon Scheduled',
-                                  subtitle: 'Surgery set: $kaponSchedDate. Tap for pre-op instructions.',
+                                  subtitle: 'Surgery set: $kaponSchedDate$venuePart. Tap for venue & pre-op instructions.',
                                   badgeText: 'Kapon Date',
                                   badgeColor: const Color(0xFF0284C7),
                                   badgeBg: const Color(0xFFE0F2FE),

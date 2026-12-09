@@ -820,28 +820,78 @@ class _ApplicationCard extends StatelessWidget {
                   final kStatus = (application['kapon_status'] ?? '').toString().toLowerCase().trim();
                   if (kStatus == 'scheduled') {
                     final kDate = application['kapon_scheduled_date']?.toString() ?? 'Scheduled';
+                    final kVenue = (application['kapon_venue'] ?? '').toString().trim();
+                    final kInstructions = (application['kapon_instructions'] ?? '').toString().trim();
+                    final Color kTextColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
+                    final Color kIconColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
                     return Container(
                       margin: const EdgeInsets.only(top: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF082F49).withValues(alpha: 0.3) : const Color(0xFFF0F9FF),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: isDark ? const Color(0xFF0284C7).withValues(alpha: 0.35) : const Color(0xFFBAE6FD)),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.event_available_rounded, size: 14, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Kapon Scheduled: $kDate',
-                              style: GoogleFonts.poppins(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
+                          Row(
+                            children: [
+                              Icon(Icons.event_available_rounded, size: 14, color: kIconColor),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Kapon Scheduled: $kDate',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextColor,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
+                          if (kVenue.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.location_on_rounded, size: 13, color: kIconColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Where: $kVenue',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: kTextColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (kInstructions.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.info_outline_rounded, size: 13, color: kIconColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Instructions: $kInstructions',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: isDark ? const Color(0xFFBAE6FD) : const Color(0xFF0C4A6E),
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     );

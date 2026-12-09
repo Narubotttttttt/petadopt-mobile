@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -42,12 +43,41 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
   int _revisionCount = 1;
   String _loadingStatus = 'Analyzing your living environment and lifestyle compatibility...';
   int _loadingStep = 1;
+  Timer? _loadingTimer;
+
+  static const List<String> _loadingMessages = [
+    'Analyzing your living environment and lifestyle compatibility...',
+    'Evaluating pet temperament and home environment match...',
+    'Ranking your top shelter companion matches...',
+  ];
+
+  void _startLoadingAnimation() {
+    _loadingTimer?.cancel();
+    _loadingStep = 1;
+    _loadingStatus = _loadingMessages[0];
+    _loadingTimer = Timer.periodic(const Duration(milliseconds: 1100), (timer) {
+      if (!mounted || (!_isLoading && !_isLoadingRecommendations)) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _loadingStep = (_loadingStep % 3) + 1;
+        _loadingStatus = _loadingMessages[_loadingStep - 1];
+      });
+    });
+  }
+
+  void _stopLoadingAnimation() {
+    _loadingTimer?.cancel();
+    _loadingTimer = null;
+  }
 
   // Step 1: Companion Type Selection
   String? _preferredSpecies;
 
   // Step 2: Living & Lifestyle
   String? _livingEnvironment;
+  String? _apartmentFloor;
   String? _yardType;
   bool? _hasYard;
   String? _activityLevel;
@@ -67,6 +97,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
   bool get _hasAnySelection =>
       _preferredSpecies != null ||
       _livingEnvironment != null ||
+      _apartmentFloor != null ||
       _yardType != null ||
       _activityLevel != null ||
       _petExperience != null ||
@@ -81,6 +112,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
       _currentStep = 0;
       _preferredSpecies = null;
       _livingEnvironment = null;
+      _apartmentFloor = null;
       _yardType = null;
       _hasYard = null;
       _activityLevel = null;
@@ -109,6 +141,12 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
     }
     _checkBanStanding();
     _loadSavedPreferences();
+  }
+
+  @override
+  void dispose() {
+    _stopLoadingAnimation();
+    super.dispose();
   }
 
   @override
@@ -165,6 +203,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
               }
               _preferredSpecies = cachedMap['preferred_species']?.toString();
               _livingEnvironment = cachedMap['living_environment']?.toString();
+              _apartmentFloor = cachedMap['apartment_floor']?.toString();
               final hy = cachedMap['has_yard'];
               if (hy != null) {
                 _hasYard = hy == true || hy == 1 || hy.toString() == '1' || hy.toString().toLowerCase() == 'true';
@@ -227,6 +266,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
           if (shouldShowDirect) {
             _showResults = true;
             _isLoadingRecommendations = true;
+            _startLoadingAnimation();
           }
           _adoptedCount = RecommendationService.adoptedCount;
           _canRetake = saved['can_retake'] == true;
@@ -235,6 +275,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
           _revisionCount = (saved['revision_count'] as num?)?.toInt() ?? 0;
           _preferredSpecies = prefMap['preferred_species']?.toString();
           _livingEnvironment = prefMap['living_environment']?.toString();
+          _apartmentFloor = prefMap['apartment_floor']?.toString();
           if (prefMap['has_yard'] != null) {
             _hasYard = prefMap['has_yard'] is bool
                 ? prefMap['has_yard']
@@ -275,6 +316,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
         // Pre-fetch recommendations in background for this specific user
         await _fetchSavedRecommendations();
         if (mounted && shouldShowDirect) {
+          _stopLoadingAnimation();
           setState(() {
             _isLoadingRecommendations = false;
             _showResults = true;
@@ -305,6 +347,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
           _recommendations = [];
           _preferredSpecies = null;
           _livingEnvironment = null;
+          _apartmentFloor = null;
           _yardType = null;
           _hasYard = null;
           _activityLevel = null;
@@ -547,8 +590,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
   Future<void> _submitQuiz() async {
     setState(() {
       _isLoading = true;
-      _loadingStep = 1;
-      _loadingStatus = 'Evaluating pet temperament and home environment match...';
+      _startLoadingAnimation();
     });
 
     String resolvedLiving = _livingEnvironment ?? 'apartment';
@@ -559,6 +601,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
     final payload = {
       'preferred_species': _preferredSpecies ?? 'any',
       'living_environment': resolvedLiving,
+      'apartment_floor': _livingEnvironment == 'apartment' ? _apartmentFloor : null,
       'has_yard': _hasYard ?? (_yardType == 'fenced'),
       'yard_type': _yardType ?? 'none',
       'activity_level': _activityLevel ?? 'moderate',
@@ -607,6 +650,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
           }
           await prefs.remove('quiz_locked');
         } catch (_) {}
+        _stopLoadingAnimation();
         setState(() {
           _isLocked = true;
           _recommendations = availableRecs;
@@ -621,6 +665,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
       }
     } catch (e) {
       if (mounted) {
+        _stopLoadingAnimation();
         setState(() => _isLoading = false);
         if (ApiClient.isNetworkError(e)) {
           NetworkErrorHelper.showConnectionLostDialog(
@@ -876,6 +921,10 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
         _showValidationError('Please select your residence type.');
         return;
       }
+      if (_livingEnvironment == 'apartment' && _apartmentFloor == null) {
+        _showValidationError('Please indicate whether your apartment is on the ground floor or an upper floor.');
+        return;
+      }
       if (_yardType == null) {
         _showValidationError('Please select your outdoor and yard space type.');
         return;
@@ -1082,8 +1131,25 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
             {'val': 'townhouse', 'label': 'Townhouse / Duplex'},
           ],
           selected: _livingEnvironment,
-          onSelected: (val) => setState(() => _livingEnvironment = val),
+          onSelected: (val) => setState(() {
+            _livingEnvironment = val;
+            if (val != 'apartment') {
+              _apartmentFloor = null;
+            }
+          }),
         ),
+        if (_livingEnvironment == 'apartment') ...[
+          const SizedBox(height: 20),
+          _buildSectionTitle('Apartment Floor Level'),
+          _buildRadioGroup(
+            options: [
+              {'val': 'ground', 'label': 'Ground Floor (Direct yard or patio access)'},
+              {'val': 'upper', 'label': 'Upper Floor (2nd floor or higher)'},
+            ],
+            selected: _apartmentFloor,
+            onSelected: (val) => setState(() => _apartmentFloor = val),
+          ),
+        ],
         const SizedBox(height: 20),
         _buildSectionTitle('Outdoor & Yard Space'),
         _buildRadioGroup(
@@ -1570,9 +1636,13 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
                   ? null
                   : () async {
                       if (_recommendations.isEmpty) {
-                        setState(() => _isLoadingRecommendations = true);
+                        setState(() {
+                          _isLoadingRecommendations = true;
+                          _startLoadingAnimation();
+                        });
                         await _fetchSavedRecommendations();
                         if (mounted) {
+                          _stopLoadingAnimation();
                           setState(() {
                             _isLoadingRecommendations = false;
                             _showResults = true;
@@ -1702,7 +1772,11 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
 
 
   String _getResidenceLabel() {
-    if (_livingEnvironment == 'apartment') return 'Apartment / Condo';
+    if (_livingEnvironment == 'apartment') {
+      if (_apartmentFloor == 'ground') return 'Apartment / Condo (Ground Floor)';
+      if (_apartmentFloor == 'upper') return 'Apartment / Condo (Upper Floor)';
+      return 'Apartment / Condo';
+    }
     if (_livingEnvironment == 'house' || _livingEnvironment == 'house_with_yard' || _livingEnvironment == 'house_no_yard') return 'House';
     if (_livingEnvironment == 'townhouse') return 'Townhouse / Duplex';
     return 'Standard Residence';
@@ -2835,7 +2909,7 @@ class _MatchQuizScreenState extends State<MatchQuizScreen> {
       pillarTitle = 'Space & Living Fit';
       description = 'Evaluates your home type and outdoor yard access against $petName\'s physical size, exercise bounds, and species roaming habits.';
       factors = [
-        {'title': 'Residence Type', 'desc': _livingEnvironment == 'apartment' ? 'Apartment / Condo' : 'House / Single Family Home'},
+        {'title': 'Residence Type', 'desc': _getResidenceLabel()},
         {'title': 'Yard Access', 'desc': _hasYard == true ? 'Outdoor yard space available' : 'No private yard access'},
         {'title': 'Pet Size Match', 'desc': 'Cross-referenced with adult size and activity needs'},
       ];

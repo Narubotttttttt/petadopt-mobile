@@ -70,9 +70,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = AppTheme.isDark(context);
     final resetFormKey = GlobalKey<FormState>();
     final resetEmailController = TextEditingController(text: _emailController.text);
+    final otpController = TextEditingController();
     final newPasswordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
     bool isResetting = false;
+    bool isSendingOtp = false;
+    bool otpSent = false;
+    String? otpFeedback;
     bool obscureNew = true;
     bool obscureConfirm = true;
 
@@ -122,21 +126,120 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Enter your account email and new password to reset your access.',
+                        'Enter your adopter email to receive a 6-digit reset code, then set your new password.',
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           color: AppTheme.getTextSecondary(context),
                         ),
                       ),
                       const SizedBox(height: 20),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: resetEmailController,
+                              style: GoogleFonts.poppins(color: AppTheme.getTextPrimary(context), fontSize: 14),
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: InputDecoration(
+                                labelText: 'Account Email',
+                                labelStyle: GoogleFonts.poppins(color: AppTheme.getTextSecondary(context), fontSize: 13),
+                                prefixIcon: Icon(Icons.mail_outline_rounded, color: AppTheme.getTextSecondary(context), size: 20),
+                                filled: true,
+                                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF4FAFB),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.getCardBorder(context))),
+                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.getCardBorder(context))),
+                                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppTheme.primary, width: 1.5)),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Please enter your account email';
+                                }
+                                if (!value.contains('@')) {
+                                  return 'Please enter a valid email';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            height: 54,
+                            child: ElevatedButton(
+                              onPressed: isSendingOtp
+                                  ? null
+                                  : () async {
+                                      final email = resetEmailController.text.trim();
+                                      if (email.isEmpty || !email.contains('@')) {
+                                        setModalState(() => otpFeedback = 'Enter a valid email first.');
+                                        return;
+                                      }
+                                      setModalState(() {
+                                        isSendingOtp = true;
+                                        otpFeedback = null;
+                                      });
+                                      try {
+                                        final res = await ApiService.sendResetOtp(email);
+                                        if (context.mounted) {
+                                          setModalState(() {
+                                            otpSent = true;
+                                            otpFeedback = res['message']?.toString() ?? 'Reset code sent to your email.';
+                                          });
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          setModalState(() {
+                                            otpSent = false;
+                                            otpFeedback = e.toString().replaceFirst('Exception: ', '');
+                                          });
+                                        }
+                                      } finally {
+                                        if (context.mounted) {
+                                          setModalState(() => isSendingOtp = false);
+                                        }
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                              ),
+                              child: isSendingOtp
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : Text(
+                                      otpSent ? 'Resend' : 'Send Code',
+                                      style: GoogleFonts.poppins(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (otpFeedback != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          otpFeedback!,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            color: otpSent ? AppTheme.successColor : AppTheme.errorColor,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
                       TextFormField(
-                        controller: resetEmailController,
+                        controller: otpController,
                         style: GoogleFonts.poppins(color: AppTheme.getTextPrimary(context), fontSize: 14),
-                        keyboardType: TextInputType.emailAddress,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
                         decoration: InputDecoration(
-                          labelText: 'Account Email',
+                          counterText: '',
+                          labelText: '6-Digit Verification Code',
                           labelStyle: GoogleFonts.poppins(color: AppTheme.getTextSecondary(context), fontSize: 13),
-                          prefixIcon: Icon(Icons.mail_outline_rounded, color: AppTheme.getTextSecondary(context), size: 20),
+                          prefixIcon: Icon(Icons.verified_user_outlined, color: AppTheme.getTextSecondary(context), size: 20),
                           filled: true,
                           fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF4FAFB),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.getCardBorder(context))),
@@ -144,11 +247,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppTheme.primary, width: 1.5)),
                         ),
                         validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter your account email';
-                          }
-                          if (!value.contains('@')) {
-                            return 'Please enter a valid email';
+                          if (value == null || value.trim().length != 6) {
+                            return 'Please enter the 6-digit code sent to your email';
                           }
                           return null;
                         },
@@ -229,6 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 try {
                                   final res = await ApiService.resetPassword(
                                     email: resetEmailController.text.trim(),
+                                    otp: otpController.text.trim(),
                                     newPassword: newPasswordController.text,
                                     confirmPassword: confirmPasswordController.text,
                                   );

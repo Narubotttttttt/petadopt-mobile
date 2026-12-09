@@ -352,39 +352,22 @@ class _PetComparisonSheetState extends State<PetComparisonSheet> {
   void _togglePetSelection(String petId) {
     setState(() {
       if (_selectedPetIds.contains(petId)) {
-        if (_selectedPetIds.length > 1) {
-          _selectedPetIds.remove(petId);
-        } else {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'At least one companion must remain selected for adoption application.',
-                style: GoogleFonts.poppins(fontSize: 12),
-              ),
-              backgroundColor: AppTheme.warningColor,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tap another companion to switch your choice, or proceed with this adoption.',
+              style: GoogleFonts.poppins(fontSize: 12),
             ),
-          );
-        }
+            backgroundColor: AppTheme.primary,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
       } else {
-        if (_selectedPetIds.length >= 3) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'You can select up to 3 companions to apply for simultaneously.',
-                style: GoogleFonts.poppins(fontSize: 12),
-              ),
-              backgroundColor: AppTheme.warningColor,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        } else {
-          _selectedPetIds.add(petId);
-        }
+        _selectedPetIds
+          ..clear()
+          ..add(petId);
       }
     });
   }
@@ -568,7 +551,9 @@ class _PetComparisonSheetState extends State<PetComparisonSheet> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${selectedList.length} of ${widget.pets.length} Selected',
+                          selectedList.isNotEmpty
+                              ? (selectedList.first['name']?.toString() ?? '1 Companion Selected')
+                              : 'No Companion Selected',
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -577,9 +562,7 @@ class _PetComparisonSheetState extends State<PetComparisonSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          selectedList.length > 1
-                              ? 'Unified application for ${selectedList.length} pets'
-                              : 'Single companion application',
+                          'Single companion application',
                           style: GoogleFonts.poppins(
                             fontSize: 11,
                             color: AppTheme.getTextSecondary(context),
