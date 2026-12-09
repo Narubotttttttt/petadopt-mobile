@@ -507,6 +507,8 @@ class _MyAdoptedPetsScreenState extends State<MyAdoptedPetsScreen> {
                 Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                 const SizedBox(height: 12),
                 if (isFinalized && !isDeceased) ...[
+                  if (widget.isHealthCardMode) _buildVaccinationStatusCard(pet, isDark),
+                  if (!widget.isHealthCardMode) _buildMonthlyStatusCard(pet, isDark),
                   _buildKaponStatusCard(pet, isDark),
                 ],
                 if (isDeceased) ...[
@@ -560,40 +562,84 @@ class _MyAdoptedPetsScreenState extends State<MyAdoptedPetsScreen> {
                     ),
                   ),
                 ] else if (widget.isMonthlyReportMode) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SubmitHealthCheckinScreen(
-                              applicationId: appId,
-                              petName: petName,
-                              petImage: petImage,
-                              isDeceasedReport: false,
+                  Builder(builder: (context) {
+                    final bool alreadySubmitted = pet['monthly_update_submitted_this_month'] == true;
+                    return SizedBox(
+                      width: double.infinity,
+                      child: alreadySubmitted
+                          ? OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => SubmitHealthCheckinScreen(
+                                      applicationId: appId,
+                                      petName: petName,
+                                      petImage: petImage,
+                                      isDeceasedReport: false,
+                                    ),
+                                  ),
+                                ).then((_) => _fetchAdoptedPets());
+                              },
+                              icon: Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 16,
+                                color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                              ),
+                              label: Text(
+                                'Submitted This Month - Send Another',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF059669).withValues(alpha: 0.5)
+                                      : const Color(0xFF6EE7B7),
+                                ),
+                                backgroundColor: isDark
+                                    ? const Color(0xFF064E3B).withValues(alpha: 0.25)
+                                    : const Color(0xFFECFDF5),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            )
+                          : ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => SubmitHealthCheckinScreen(
+                                      applicationId: appId,
+                                      petName: petName,
+                                      petImage: petImage,
+                                      isDeceasedReport: false,
+                                    ),
+                                  ),
+                                ).then((_) => _fetchAdoptedPets());
+                              },
+                              icon: const Icon(Icons.assignment_turned_in_rounded, size: 16, color: Colors.white),
+                              label: Text(
+                                'Submit Monthly Report',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
                             ),
-                          ),
-                        ).then((_) => _fetchAdoptedPets());
-                      },
-                      icon: const Icon(Icons.assignment_turned_in_rounded, size: 16, color: Colors.white),
-                      label: Text(
-                        'Submit Monthly Report',
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
+                    );
+                  }),
                   _buildReportPassingLink(appId, petName, petImage, isDark),
                 ] else if (widget.isHealthCardMode) ...[
                   SizedBox(
@@ -704,6 +750,364 @@ class _MyAdoptedPetsScreenState extends State<MyAdoptedPetsScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildVaccinationStatusCard(Map<String, dynamic> pet, bool isDark) {
+    final String vStatus = (pet['vaccination_update_status'] ?? 'none').toString().toLowerCase().trim();
+    final String vName = (pet['latest_vaccination_name'] ?? '').toString().trim();
+    final String vDate = (pet['latest_vaccination_date'] ?? '').toString().trim();
+    final String vClinic = (pet['latest_vaccination_clinic'] ?? '').toString().trim();
+    final String vNextDue = (pet['latest_vaccination_next_due'] ?? '').toString().trim();
+
+    IconData iconData = Icons.vaccines_outlined;
+    String title = 'No Vaccination Update Yet';
+    String badgeText = 'Pending';
+    Color accentColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    Color bgColor = isDark ? const Color(0xFF78350F).withValues(alpha: 0.22) : const Color(0xFFFFFBEB);
+    Color borderColor = isDark ? const Color(0xFFD97706).withValues(alpha: 0.4) : const Color(0xFFFDE68A);
+    String subtitle = 'Tap Health Card History to upload external vaccination proof.';
+
+    if (vStatus == 'verified') {
+      iconData = Icons.verified_rounded;
+      title = 'Vaccination Updated & Verified';
+      badgeText = 'Updated';
+      accentColor = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+      bgColor = isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFECFDF5);
+      borderColor = isDark ? const Color(0xFF059669).withValues(alpha: 0.45) : const Color(0xFFA7F3D0);
+      final parts = <String>[
+        if (vName.isNotEmpty) vName,
+        if (vDate.isNotEmpty) vDate,
+        if (vClinic.isNotEmpty) vClinic,
+        if (vNextDue.isNotEmpty) 'Next Due: $vNextDue',
+      ];
+      subtitle = parts.isNotEmpty ? parts.join(' - ') : 'Clinic vaccination update verified by CAWS.';
+    } else if (vStatus == 'pending_review') {
+      iconData = Icons.check_circle_outline_rounded;
+      title = 'Vaccination Update Submitted';
+      badgeText = 'In Review';
+      accentColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+      bgColor = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
+      borderColor = isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.45) : const Color(0xFFBFDBFE);
+      final parts = <String>[
+        if (vName.isNotEmpty) vName,
+        if (vDate.isNotEmpty) vDate,
+        'Awaiting shelter verification',
+      ];
+      subtitle = parts.join(' - ');
+    } else if (vStatus == 'rejected') {
+      iconData = Icons.error_outline_rounded;
+      title = 'Vaccination Proof Rejected';
+      badgeText = 'Re-upload';
+      accentColor = isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+      bgColor = isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.25) : const Color(0xFFFEF2F2);
+      borderColor = isDark ? const Color(0xFFEF4444).withValues(alpha: 0.45) : const Color(0xFFFECACA);
+      subtitle = 'Open Health Card History to upload a clearer clinic card or receipt.';
+    } else if (vStatus == 'shelter_recorded') {
+      iconData = Icons.medical_services_outlined;
+      title = 'Shelter Vaccination on File';
+      badgeText = 'Up to Date';
+      accentColor = isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+      bgColor = isDark ? const Color(0xFF134E4A).withValues(alpha: 0.3) : const Color(0xFFF0FDFA);
+      borderColor = isDark ? const Color(0xFF14B8A6).withValues(alpha: 0.4) : const Color(0xFF99F6E4);
+      final parts = <String>[
+        if (vName.isNotEmpty) vName,
+        if (vDate.isNotEmpty) 'Given: $vDate',
+        if (vNextDue.isNotEmpty) 'Due: $vNextDue',
+      ];
+      subtitle = parts.isNotEmpty
+          ? parts.join(' - ')
+          : 'Open Health Card History to view doses or add external clinic updates.';
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(iconData, size: 18, color: accentColor),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        badgeText,
+                        style: GoogleFonts.poppins(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.poppins(
+                    fontSize: 10.5,
+                    color: AppTheme.getTextSecondary(context),
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _currentMonthLabel() {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
+  }
+
+  String _formatHealthStatusLabel(String? raw) {
+    final cleaned = (raw ?? '').trim().replaceAll('_', ' ');
+    if (cleaned.isEmpty) return '';
+    return cleaned
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+  Widget _buildMonthlyStatusCard(Map<String, dynamic> pet, bool isDark) {
+    final bool submittedThisMonth = pet['monthly_update_submitted_this_month'] == true;
+    final String apiMonthLabel = (pet['current_month_label'] ?? '').toString().trim();
+    final String monthLabel = apiMonthLabel.isNotEmpty ? apiMonthLabel : _currentMonthLabel();
+    final String currentDate = (pet['current_month_update_date'] ?? '').toString().trim();
+    final String lastDate = (pet['last_monthly_update_date'] ?? '').toString().trim();
+    final String statusText = _formatHealthStatusLabel(
+      (pet['current_month_update_status'] ?? pet['last_monthly_update_status'])?.toString(),
+    );
+    final int totalCount = (pet['monthly_updates_count'] as num?)?.toInt() ?? 0;
+
+    if (submittedThisMonth) {
+      final Color greenCol = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+      final Color greenBg = isDark
+          ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+          : const Color(0xFFECFDF5);
+      final Color greenBorder = isDark
+          ? const Color(0xFF059669).withValues(alpha: 0.45)
+          : const Color(0xFFA7F3D0);
+      final String dateInfo = currentDate.isNotEmpty ? currentDate : (lastDate.isNotEmpty ? lastDate : monthLabel);
+      final String detailText = statusText.isNotEmpty
+          ? 'Submitted on $dateInfo - Status: $statusText'
+          : 'Submitted on $dateInfo';
+
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: greenBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: greenBorder),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 18, color: greenCol),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Monthly Update Submitted ($monthLabel)',
+                          style: GoogleFonts.poppins(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: greenCol,
+                          ),
+                        ),
+                      ),
+                      if (totalCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: greenCol.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            '$totalCount total',
+                            style: GoogleFonts.poppins(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: greenCol,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detailText,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final bool adoptedThisMonth = pet['adopted_this_month'] == true;
+    final String apiFirstMonthLabel = (pet['first_monthly_update_month_label'] ?? '').toString().trim();
+    final String firstMonthLabel = apiFirstMonthLabel.isNotEmpty ? apiFirstMonthLabel : _nextMonthLabel();
+
+    if (adoptedThisMonth) {
+      final Color tealCol = isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+      final Color tealBg = isDark
+          ? const Color(0xFF134E4A).withValues(alpha: 0.3)
+          : const Color(0xFFF0FDFA);
+      final Color tealBorder = isDark
+          ? const Color(0xFF14B8A6).withValues(alpha: 0.4)
+          : const Color(0xFF99F6E4);
+
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: tealBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: tealBorder),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.event_available_rounded, size: 18, color: tealCol),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'First Monthly Update ($firstMonthLabel)',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: tealCol,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Adopted in $monthLabel. Your first monthly check-in begins in $firstMonthLabel.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      color: isDark ? const Color(0xFF99F6E4) : const Color(0xFF115E59),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (lastDate.isNotEmpty) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.45) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.getCardBorder(context)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.history_rounded,
+              size: 15,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                'Last monthly update: $lastDate',
+                style: GoogleFonts.poppins(
+                  fontSize: 10.5,
+                  color: AppTheme.getTextSecondary(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
+  String _nextMonthLabel() {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final now = DateTime.now();
+    final nextMonth = DateTime(now.year, now.month + 1, 1);
+    return '${months[nextMonth.month - 1]} ${nextMonth.year}';
   }
 
   Widget _buildKaponStatusCard(Map<String, dynamic> pet, bool isDark) {

@@ -824,8 +824,20 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
     );
   }
 
-  Widget _buildMedicalHistory(List<Map<String, dynamic>> records) {
+  Widget _buildMedicalHistory(List<Map<String, dynamic>> rawRecords) {
     final isDark = AppTheme.isDark(context);
+    final records = rawRecords
+        .where((r) => (r['verification_status'] ?? '').toString().toLowerCase().trim() != 'rejected')
+        .toList()
+      ..sort((a, b) {
+        final dateA = (a['date'] ?? '').toString();
+        final dateB = (b['date'] ?? '').toString();
+        final cmpDate = dateB.compareTo(dateA);
+        if (cmpDate != 0) return cmpDate;
+        final idA = (a['id'] as num?)?.toInt() ?? 0;
+        final idB = (b['id'] as num?)?.toInt() ?? 0;
+        return idB.compareTo(idA);
+      });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -939,6 +951,9 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
     final isExternal = log['is_external'] == true;
     final clinicName = log['clinic_name'] as String?;
     final proofPhotoUrl = log['proof_photo_url'] as String?;
+    final verificationStatus = (log['verification_status'] ?? 'verified').toString().toLowerCase().trim();
+    final verifierName = (log['verifier_name'] ?? '').toString().trim();
+    final verifierRole = (log['verifier_role'] ?? '').toString().trim();
     final isDark = AppTheme.isDark(context);
 
     final isVaccination = category == 'vaccination';
@@ -988,55 +1003,87 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: badgeBg,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            categoryLabel.toUpperCase(),
-                            style: GoogleFonts.poppins(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                              color: badgeColor,
-                            ),
-                          ),
-                        ),
-                        if (isExternal) ...[
-                          const SizedBox(width: 6),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.4) : const Color(0xFFF5F3FF),
+                              color: badgeBg,
                               borderRadius: BorderRadius.circular(5),
-                              border: Border.all(color: isDark ? const Color(0xFF7C3AED).withValues(alpha: 0.5) : const Color(0xFFDDD6FE)),
                             ),
                             child: Text(
-                              'EXTERNAL VET',
+                              categoryLabel.toUpperCase(),
                               style: GoogleFonts.poppins(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                                color: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+                                letterSpacing: 0.4,
+                                color: badgeColor,
                               ),
                             ),
                           ),
+                          if (isExternal) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.4) : const Color(0xFFF5F3FF),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: isDark ? const Color(0xFF7C3AED).withValues(alpha: 0.5) : const Color(0xFFDDD6FE)),
+                              ),
+                              child: Text(
+                                'EXTERNAL VET',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.3,
+                                  color: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: verificationStatus == 'pending'
+                                    ? (isDark ? const Color(0xFF78350F).withValues(alpha: 0.35) : const Color(0xFFFFFBEB))
+                                    : (isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFECFDF5)),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: verificationStatus == 'pending'
+                                      ? (isDark ? const Color(0xFFD97706).withValues(alpha: 0.5) : const Color(0xFFFDE68A))
+                                      : (isDark ? const Color(0xFF059669).withValues(alpha: 0.5) : const Color(0xFFA7F3D0)),
+                                ),
+                              ),
+                              child: Text(
+                                verificationStatus == 'pending' ? 'IN REVIEW' : 'VERIFIED',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.3,
+                                  color: verificationStatus == 'pending'
+                                      ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
+                                      : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                    Text(
-                      dateFormatted,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    const SizedBox(width: 10),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1.5),
+                      child: Text(
+                        dateFormatted,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        ),
                       ),
                     ),
                   ],
@@ -1122,6 +1169,31 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
                     ],
                   ],
                 ),
+                if (isExternal && verificationStatus == 'verified' && verifierName.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.verified_outlined,
+                        size: 13,
+                        color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Verified by $verifierName${verifierRole.isNotEmpty ? ' ($verifierRole)' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1137,6 +1209,10 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
     final clinicName = log['clinic_name'] as String?;
     final proofPhotoUrl = log['proof_photo_url'] as String?;
     final nextDue = log['next_due_formatted'] as String?;
+    final verificationStatus = (log['verification_status'] ?? 'verified').toString().toLowerCase().trim();
+    final verifierName = (log['verifier_name'] ?? '').toString().trim();
+    final verifierRole = (log['verifier_role'] ?? '').toString().trim();
+    final verifiedAt = (log['verified_at_formatted'] ?? '').toString().trim();
     final isDark = AppTheme.isDark(context);
 
     showModalBottomSheet(
@@ -1208,9 +1284,16 @@ class _PetMedicalCardScreenState extends State<PetMedicalCardScreen> {
                 _buildDetailTile(
                   'Verification Status',
                   isExternal
-                      ? 'Verified Adopter Submission'
+                      ? (verificationStatus == 'pending'
+                          ? 'Pending Shelter Verification'
+                          : 'Verified External Submission')
                       : 'Official Shelter Record Verified',
                 ),
+                if (verifierName.isNotEmpty)
+                  _buildDetailTile(
+                    'Verified By',
+                    '$verifierName${verifierRole.isNotEmpty ? ' ($verifierRole)' : ''}${verifiedAt.isNotEmpty ? ' ($verifiedAt)' : ''}',
+                  ),
                 if (proofPhotoUrl != null && proofPhotoUrl.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Text(

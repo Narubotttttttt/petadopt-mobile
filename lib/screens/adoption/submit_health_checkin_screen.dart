@@ -33,6 +33,9 @@ class _SubmitHealthCheckinScreenState extends State<SubmitHealthCheckinScreen> {
   String _deceasedCause = 'Natural Causes / Old Age';
   String? _notesError;
   bool _isSubmitting = false;
+  bool _isCheckingHistory = false;
+  Map<String, dynamic>? _currentMonthSubmission;
+  Map<String, dynamic>? _latestRoutineSubmission;
 
   final List<String> _deceasedCauses = [
     'Natural Causes / Old Age',
@@ -48,6 +51,62 @@ class _SubmitHealthCheckinScreenState extends State<SubmitHealthCheckinScreen> {
     super.initState();
     _healthStatus = widget.isDeceasedReport ? 'deceased' : 'healthy';
     _passingDate = DateTime.now();
+    if (!widget.isDeceasedReport) {
+      _loadSubmissionStatus();
+    }
+  }
+
+  Future<void> _loadSubmissionStatus() async {
+    setState(() => _isCheckingHistory = true);
+    try {
+      final updates = await ApiService.getMyHealthUpdates(applicationId: widget.applicationId);
+      final now = DateTime.now();
+      final currentPrefix = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+
+      Map<String, dynamic>? currentMatch;
+      Map<String, dynamic>? latestRoutine;
+
+      for (final item in updates) {
+        final hStatus = (item['health_status'] ?? '').toString().toLowerCase().trim();
+        if (hStatus == 'deceased') continue;
+        latestRoutine ??= item;
+        final rawDate = (item['check_in_date_raw'] ?? '').toString().trim();
+        if (currentMatch == null && rawDate.startsWith(currentPrefix)) {
+          currentMatch = item;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _currentMonthSubmission = currentMatch;
+          _latestRoutineSubmission = latestRoutine;
+          _isCheckingHistory = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isCheckingHistory = false);
+      }
+    }
+  }
+
+  String _currentMonthNameYear() {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final now = DateTime.now();
+    return '${months[now.month - 1]} ${now.year}';
   }
 
   @override
@@ -249,6 +308,10 @@ class _SubmitHealthCheckinScreenState extends State<SubmitHealthCheckinScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildPetHeader(),
+                  if (!isDeceased) ...[
+                    const SizedBox(height: 12),
+                    _buildSubmissionStatusBanner(),
+                  ],
                   const SizedBox(height: 20),
                   if (isDeceased) ...[
                     _buildDeceasedDetailsSection(),
@@ -327,6 +390,102 @@ class _SubmitHealthCheckinScreenState extends State<SubmitHealthCheckinScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSubmissionStatusBanner() {
+    if (_isCheckingHistory) {
+      return const SizedBox.shrink();
+    }
+    final isDark = AppTheme.isDark(context);
+    final monthLabel = _currentMonthNameYear();
+
+    if (_currentMonthSubmission != null) {
+      final dateText = (_currentMonthSubmission!['check_in_date'] ?? monthLabel).toString();
+      final rawStatus = (_currentMonthSubmission!['health_status'] ?? '').toString().replaceAll('_', ' ').trim();
+      final statusLabel = rawStatus.isNotEmpty
+          ? '${rawStatus[0].toUpperCase()}${rawStatus.substring(1)}'
+          : 'Submitted';
+      final Color greenCol = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isDark ? const Color(0xFF059669).withValues(alpha: 0.45) : const Color(0xFFA7F3D0),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 20, color: greenCol),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Monthly Update Already Submitted ($monthLabel)',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: greenCol,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Submitted on $dateText (Status: $statusLabel). You are all set for this month, or you can submit an extra update below.',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_latestRoutineSubmission != null) {
+      final lastDate = (_latestRoutineSubmission!['check_in_date'] ?? '').toString();
+      if (lastDate.isNotEmpty) {
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.getCardBorder(context)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.history_rounded,
+                size: 16,
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Last monthly update: $lastDate. No check-in submitted for $monthLabel yet.',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppTheme.getTextSecondary(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+
+    return const SizedBox.shrink();
   }
 
   Widget _buildPhotoSection() {

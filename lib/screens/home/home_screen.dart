@@ -897,7 +897,10 @@ class _HomeTabState extends State<_HomeTab> {
         final isFinalized = app['is_finalized'] == true || app['isFinalized'] == true;
         final isApprovedAwaitingSign = status == 'approved' && !isFinalized && !isSigned;
         final isKaponScheduled = app['kapon_status'] == 'scheduled';
-        return requiresNaming || isApprovedAwaitingSign || isKaponScheduled;
+        final deceasedDecision = (app['deceased_review_decision'] ?? '').toString().toLowerCase().trim();
+        final hasImportantWelfareDecision = deceasedDecision == 'investigation_pending' ||
+            deceasedDecision == 'neglect_confirmed';
+        return requiresNaming || isApprovedAwaitingSign || isKaponScheduled || hasImportantWelfareDecision;
       });
 
       if (hasActionableApps) {
@@ -918,7 +921,9 @@ class _HomeTabState extends State<_HomeTab> {
       final lastReadTime = DateTime.parse(lastReadStr);
       bool hasNewUpdate = false;
       for (final app in apps) {
-        final updatedAtStr = app['updated_at']?.toString() ?? app['created_at']?.toString();
+        final updatedAtStr = app['deceased_reviewed_iso']?.toString() ??
+            app['updated_at']?.toString() ??
+            app['created_at']?.toString();
         if (updatedAtStr != null) {
           final appTime = DateTime.tryParse(updatedAtStr);
           if (appTime != null && appTime.isAfter(lastReadTime)) {
@@ -1002,6 +1007,7 @@ class _HomeTabState extends State<_HomeTab> {
     required String badgeText,
     required Color badgeColor,
     required Color badgeBg,
+    int subtitleMaxLines = 1,
     VoidCallback? onTap,
   }) {
     final isDark = AppTheme.isDark(context);
@@ -1088,7 +1094,7 @@ class _HomeTabState extends State<_HomeTab> {
                           color: AppTheme.textSecondary,
                           height: 1.3,
                         ),
-                        maxLines: 1,
+                        maxLines: subtitleMaxLines,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -1309,6 +1315,187 @@ class _HomeTabState extends State<_HomeTab> {
     );
   }
 
+  void _showDeceasedDecisionDialog(BuildContext context, Map<String, dynamic> item, String petName) {
+    final isDark = AppTheme.isDark(context);
+    final decision = (item['deceased_review_decision'] ?? '').toString().toLowerCase().trim();
+    final remarks = (item['deceased_staff_remarks'] ?? '').toString().trim();
+    final reviewedAt = (item['deceased_reviewed_at'] ?? '').toString().trim();
+
+    IconData iconData = Icons.favorite_border_rounded;
+    Color accentColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    Color tintBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    String title = 'Passing Notice Under Review';
+    String badgeText = 'In Review';
+    String description =
+        'Your pet passing report for $petName has been recorded and is awaiting review by CAWS shelter staff.';
+
+    if (decision == 'investigation_pending') {
+      iconData = Icons.home_work_outlined;
+      accentColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      tintBg = isDark ? const Color(0xFF78350F).withValues(alpha: 0.3) : const Color(0xFFFFFBEB);
+      title = 'Home Visitation Requested';
+      badgeText = 'On-Site Visit';
+      description =
+          'CAWS Shelter has requested an on-site consultation / home visit regarding the passing of $petName. Our team will coordinate the schedule with you.';
+    } else if (decision == 'neglect_confirmed') {
+      iconData = Icons.gpp_bad_outlined;
+      accentColor = isDark ? const Color(0xFFFB7185) : const Color(0xFFDC2626);
+      tintBg = isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.3) : const Color(0xFFFEF2F2);
+      title = 'Neglect Confirmed - Account Restricted';
+      badgeText = 'Restricted';
+      description =
+          'CAWS did not find your reported reason for $petName\'s passing reasonable. As a result, your adopter account has been restricted from future adoptions with the shelter.';
+    } else if (decision == 'cleared_accidental') {
+      iconData = Icons.favorite_rounded;
+      accentColor = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
+      tintBg = isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFECFDF5);
+      title = 'Memorial Verified';
+      badgeText = 'Verified';
+      description =
+          'We are deeply saddened to hear about the loss of $petName. Thank you for giving them a loving home. Your memorial record has been verified by CAWS shelter staff.';
+    }
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: AppTheme.getSurfaceColor(dialogCtx),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: tintBg, borderRadius: BorderRadius.circular(12)),
+                    child: Icon(iconData, color: accentColor, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          petName,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.getTextSecondary(dialogCtx),
+                          ),
+                        ),
+                        Text(
+                          title,
+                          style: GoogleFonts.poppins(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.getTextPrimary(dialogCtx),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: tintBg, borderRadius: BorderRadius.circular(6)),
+                    child: Text(
+                      badgeText,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    ),
+                  ),
+                  if (reviewedAt.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Reviewed $reviewedAt',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AppTheme.getTextSecondary(dialogCtx),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                description,
+                style: GoogleFonts.poppins(
+                  fontSize: 12.5,
+                  color: AppTheme.getTextPrimary(dialogCtx),
+                  height: 1.45,
+                ),
+              ),
+              if (remarks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.getCardBorder(dialogCtx)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Shelter Remarks',
+                        style: GoogleFonts.poppins(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        remarks,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppTheme.getTextPrimary(dialogCtx),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(
+                    'Close',
+                    style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showNotificationsBottomSheet() async {
     final user = await ApiService.getUser();
     if (user != null) {
@@ -1404,6 +1591,20 @@ class _HomeTabState extends State<_HomeTab> {
                       final days = r['days_until_due'] as int? ?? 999;
                       final isOverdue = r['is_overdue'] == true || days < 0;
                       return isOverdue || days <= 30;
+                    }).toList();
+
+                    final welfareNotices = apps.where((item) {
+                      final isDead = item['is_deceased'] == true ||
+                          (item['pet_status'] ?? '').toString().toLowerCase() == 'deceased';
+                      final decision = (item['deceased_review_decision'] ?? '').toString().trim();
+                      return isDead || decision.isNotEmpty;
+                    }).toList();
+
+                    final standardApps = apps.where((item) {
+                      final isDead = item['is_deceased'] == true ||
+                          (item['pet_status'] ?? '').toString().toLowerCase() == 'deceased';
+                      final decision = (item['deceased_review_decision'] ?? '').toString().trim();
+                      return !isDead && decision.isEmpty;
                     }).toList();
 
                     if (apps.isEmpty && activeReminders.isEmpty) {
@@ -1530,8 +1731,89 @@ class _HomeTabState extends State<_HomeTab> {
                           }),
                         ],
 
-                        if (apps.isNotEmpty) ...[
+                        if (welfareNotices.isNotEmpty) ...[
                           if (activeReminders.isNotEmpty) const SizedBox(height: 10),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6, left: 2),
+                            child: Text(
+                              'WELFARE & MEMORIAL NOTICES',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.grey.shade500,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          ...welfareNotices.map((item) {
+                            final petName = item['petName'] as String? ?? 'Pet';
+                            final decision = (item['deceased_review_decision'] ?? '').toString().toLowerCase().trim();
+                            final remarks = (item['deceased_staff_remarks'] ?? '').toString().trim();
+
+                            IconData iconData = Icons.favorite_border_rounded;
+                            Color iconColor = const Color(0xFF475569);
+                            Color iconBg = const Color(0xFFF1F5F9);
+                            String title = '$petName - Passing Notice Under Review';
+                            String subtitle = 'Your passing notice for $petName was received and is awaiting shelter review.';
+                            String badgeText = 'In Review';
+                            Color badgeColor = const Color(0xFF475569);
+                            Color badgeBg = const Color(0xFFE2E8F0);
+
+                            if (decision == 'investigation_pending') {
+                              iconData = Icons.home_work_outlined;
+                              iconColor = const Color(0xFFD97706);
+                              iconBg = const Color(0xFFFFFBEB);
+                              title = '$petName - Home Visitation Requested';
+                              subtitle = remarks.isNotEmpty
+                                  ? 'On-site home visit requested regarding $petName\'s passing. Remarks: $remarks'
+                                  : 'CAWS Shelter requested an on-site consultation / home visit regarding $petName\'s passing.';
+                              badgeText = 'Home Visit';
+                              badgeColor = const Color(0xFFB45309);
+                              badgeBg = const Color(0xFFFEF3C7);
+                            } else if (decision == 'neglect_confirmed') {
+                              iconData = Icons.gpp_bad_outlined;
+                              iconColor = const Color(0xFFDC2626);
+                              iconBg = const Color(0xFFFEF2F2);
+                              title = '$petName - Neglect Confirmed';
+                              subtitle = remarks.isNotEmpty
+                                  ? 'CAWS found neglect in $petName\'s passing. Account restricted. Note: $remarks'
+                                  : 'CAWS did not find your reported reason reasonable. Your account has been restricted.';
+                              badgeText = 'Restricted';
+                              badgeColor = const Color(0xFFDC2626);
+                              badgeBg = const Color(0xFFFEE2E2);
+                            } else if (decision == 'cleared_accidental') {
+                              iconData = Icons.favorite_rounded;
+                              iconColor = const Color(0xFF059669);
+                              iconBg = const Color(0xFFECFDF5);
+                              title = '$petName - Memorial Verified';
+                              subtitle = remarks.isNotEmpty
+                                  ? 'Memorial record verified for $petName. Note: $remarks'
+                                  : 'Your memorial notice for $petName has been officially verified by CAWS.';
+                              badgeText = 'Verified';
+                              badgeColor = const Color(0xFF059669);
+                              badgeBg = const Color(0xFFD1FAE5);
+                            }
+
+                            return _buildMinimalNotificationCard(
+                              icon: iconData,
+                              iconColor: iconColor,
+                              iconBg: iconBg,
+                              title: title,
+                              subtitle: subtitle,
+                              badgeText: badgeText,
+                              badgeColor: badgeColor,
+                              badgeBg: badgeBg,
+                              subtitleMaxLines: 2,
+                              onTap: () {
+                                Navigator.pop(modalContext);
+                                _showDeceasedDecisionDialog(context, item, petName);
+                              },
+                            );
+                          }),
+                        ],
+
+                        if (standardApps.isNotEmpty) ...[
+                          if (activeReminders.isNotEmpty || welfareNotices.isNotEmpty) const SizedBox(height: 10),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6, left: 2),
                             child: Text(
@@ -1544,7 +1826,7 @@ class _HomeTabState extends State<_HomeTab> {
                               ),
                             ),
                           ),
-                          ...apps.map((item) {
+                          ...standardApps.map((item) {
                             final petName = item['petName'] as String? ?? 'Pet';
                             final isAdoptedByOther = (item['isAdoptedByOther'] as bool?) ?? false;
                             final status = (item['status'] as String? ?? '').toLowerCase();
@@ -1841,13 +2123,69 @@ class _HomeTabState extends State<_HomeTab> {
                         const SizedBox(height: 10),
 
                         // Card 1: Monthly Report
-                        _buildJourneyActionCard(
-                          icon: Icons.assignment_turned_in_outlined,
-                          title: 'Monthly Report',
-                          subtitle: 'Submit recurring pet condition & welfare logs.',
-                          onTap: _openMonthlyReports,
-                          verticalPadding: cardVerticalPadding,
-                        ),
+                        Builder(builder: (context) {
+                          final livingFinalized = _adoptedPets.where((p) {
+                            final isFin = p['is_finalized'] == true ||
+                                p['isFinalized'] == true ||
+                                p['contract_unlocked'] == true;
+                            final isDead = p['is_deceased'] == true ||
+                                (p['pet_status'] ?? '').toString().toLowerCase() == 'deceased';
+                            return isFin && !isDead;
+                          }).toList();
+                          final duePets = livingFinalized
+                              .where((p) => p['adopted_this_month'] != true)
+                              .toList();
+                          final int totalLiving = livingFinalized.length;
+                          final int totalDue = duePets.length;
+                          final int submittedLivingCount = livingFinalized
+                              .where((p) => p['monthly_update_submitted_this_month'] == true)
+                              .length;
+                          final int submittedDueCount = duePets
+                              .where((p) => p['monthly_update_submitted_this_month'] == true)
+                              .length;
+                          final String monthName = totalLiving > 0
+                              ? (livingFinalized.first['current_month_label'] ?? 'this month').toString()
+                              : 'this month';
+                          final String firstMonthLabel = totalLiving > 0
+                              ? (livingFinalized.first['first_monthly_update_month_label'] ?? '').toString().trim()
+                              : '';
+
+                          String cardSubtitle = 'Submit recurring pet condition & welfare logs.';
+                          String? badgeText;
+                          Color? badgeColor;
+                          Color? badgeBg;
+
+                          if (totalDue > 0 && submittedDueCount == totalDue) {
+                            cardSubtitle = 'Submitted for $monthName ($submittedDueCount/$totalDue complete).';
+                            badgeText = 'Submitted';
+                            badgeColor = const Color(0xFF059669);
+                            badgeBg = const Color(0xFFD1FAE5);
+                          } else if (totalLiving > 0 && totalDue == 0) {
+                            if (submittedLivingCount > 0) {
+                              cardSubtitle = 'Submitted for $monthName.';
+                              badgeText = 'Submitted';
+                              badgeColor = const Color(0xFF059669);
+                              badgeBg = const Color(0xFFD1FAE5);
+                            } else {
+                              final nextLabel = firstMonthLabel.isNotEmpty ? firstMonthLabel : 'next month';
+                              cardSubtitle = 'First monthly check-in starts in $nextLabel.';
+                              badgeText = nextLabel;
+                              badgeColor = const Color(0xFF0F766E);
+                              badgeBg = const Color(0xFFCCFBF1);
+                            }
+                          }
+
+                          return _buildJourneyActionCard(
+                            icon: Icons.assignment_turned_in_outlined,
+                            title: 'Monthly Report',
+                            subtitle: cardSubtitle,
+                            badgeText: badgeText,
+                            badgeColor: badgeColor,
+                            badgeBg: badgeBg,
+                            onTap: _openMonthlyReports,
+                            verticalPadding: cardVerticalPadding,
+                          );
+                        }),
                         SizedBox(height: cardGap),
 
                         // Card 2: Pet Health Updates
@@ -2115,6 +2453,9 @@ class _HomeTabState extends State<_HomeTab> {
     required String subtitle,
     required VoidCallback onTap,
     double verticalPadding = 13.0,
+    String? badgeText,
+    Color? badgeColor,
+    Color? badgeBg,
   }) {
     final isDark = AppTheme.isDark(context);
     return Container(
@@ -2161,14 +2502,40 @@ class _HomeTabState extends State<_HomeTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.poppins(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.getTextPrimary(context),
-                          letterSpacing: -0.2,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: GoogleFonts.poppins(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.getTextPrimary(context),
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          if (badgeText != null && badgeText.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? (badgeColor ?? AppTheme.primary).withValues(alpha: 0.2)
+                                    : (badgeBg ?? AppTheme.primaryLight),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                badgeText,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: badgeColor ?? AppTheme.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
